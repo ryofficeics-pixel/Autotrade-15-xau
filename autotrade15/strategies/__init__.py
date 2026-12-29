@@ -14,3 +14,13 @@ class Strategy(Protocol):
 
     def signal(self, m: Market) -> Signal | None: ...
     def should_exit(self, m: Market, side: int) -> bool: ...
+
+
+def all_strategies() -> list[Strategy]:
+    from .asia_sweep import AsiaSweep
+    from .ema_trend import EmaTrend
+    from .orb import Orb
+    from .pullback import Pullback
+    from .squeeze import Squeeze
+    from .zone import Zone
+    return [EmaTrend(), Pullback(), Squeeze(), Zone(), AsiaSweep(), Orb()]
