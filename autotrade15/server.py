@@ -1,4 +1,5 @@
 import json
+import socket
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -23,6 +24,16 @@ def state(store, runner, strategies, strategy_id: str | None) -> dict:
         bars = [dict(time=b.time, open=b.open, high=b.high, low=b.low, close=b.close) for b in runner.engine.market.bars[-500:]]
         return dict(status=runner.status(), selected=selected, strategies=rows, bars=bars,
                     trades=[vars(t) for t in store.trades(selected)[-200:]], events=store.events(30))
+
+
+class Server(ThreadingHTTPServer):
+    # On Windows address reuse lets a second copy bind the same port and trade the same database.
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def serve(state_fn, port: int) -> ThreadingHTTPServer:
@@ -50,4 +61,4 @@ def serve(state_fn, port: int) -> ThreadingHTTPServer:
         def log_message(self, *args):
             pass
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return Server(("127.0.0.1", port), Handler)

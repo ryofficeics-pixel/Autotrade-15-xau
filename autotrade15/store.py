@@ -21,6 +21,7 @@ class Position:
     exit_reason: str | None = None  # STOP | TARGET | TIME | SIGNAL
     pnl: float = 0.0
     r: float | None = None
+    cost_r: float = 0.0  # round-trip cost at entry, in R
 
 
 COLUMNS = [f.name for f in fields(Position) if f.name != "id"]
@@ -35,6 +36,7 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.executescript(f"""
             CREATE TABLE IF NOT EXISTS positions (id INTEGER PRIMARY KEY, {", ".join(COLUMNS)});
+            CREATE UNIQUE INDEX IF NOT EXISTS one_trade_per_day ON positions (strategy, day);
             CREATE TABLE IF NOT EXISTS events (ts INTEGER, code TEXT, detail TEXT);
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
         """)

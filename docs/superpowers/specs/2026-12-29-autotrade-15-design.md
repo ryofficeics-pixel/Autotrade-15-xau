@@ -60,7 +60,7 @@ Numbers not given by a source are Claude's choice.
 
 ## Backtest and picking
 - Same engine over MT5 M1 history (as far back as the broker gives; span is reported).
-- Per strategy: trades, mean net R, 95% CI (weekly bootstrap), profit factor, max drawdown (R), mean R of last 20%, mean R at 2× costs.
+- Per strategy: trades, mean net R, 95% CI (weekly bootstrap), profit factor, max drawdown (R), mean R of last 20%, mean R at 2× costs (same trades, one extra round trip of cost).
 - Candidate: ≥ 100 trades and mean R > 0. Then confirm on new paper data. Best of 6 can be luck; a CI that includes 0 is not proof.
 
 ## Dashboard

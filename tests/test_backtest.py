@@ -48,3 +48,12 @@ def test_report_lists_every_strategy_with_double_cost():
     assert "mean_r_2x_cost" in text and "sha256" in text
     for s in all_strategies():
         assert f"| {s.id} |" in text
+
+
+def test_double_cost_reprices_the_same_trades():
+    trades = run(walk(), all_strategies(), Costs({}, 0.05, 0, 1), 400, 0.01).trades()
+    assert trades and all(t.cost_r > 0 for t in trades)
+    for row in report(walk(), Costs({}, 0.05, 0, 1), 400, 0.01).splitlines():
+        cells = [c.strip() for c in row.split("|")]
+        if len(cells) > 3 and cells[2].isdigit() and int(cells[2]):
+            assert float(cells[9]) < float(cells[3])  # mean_r_2x_cost < mean_r

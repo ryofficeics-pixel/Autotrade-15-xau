@@ -1,3 +1,4 @@
+import threading
 from datetime import time
 from pathlib import Path
 
@@ -24,13 +25,13 @@ class Always:
         return False
 
 
-def setup(mt5=None, db=":memory:", symbol="XAUUSD"):
+def setup(mt5=None, db=":memory:", symbol="XAUUSD", min_warmup=0):
     mt5 = mt5 or FakeMt5()
     config = Config(symbol, "ny+7", 0.0, oz_per_lot=1)
     feed = Mt5Feed(config, mt5, now=lambda: mt5.now)
     store = Store(db)
     engine = Engine(store, [Always()], Costs({}, 0.05, 0, 1), 400, 0.01)
-    return mt5, feed, store, Runner(feed, engine, store, now=lambda: mt5.now)
+    return mt5, feed, store, Runner(feed, engine, store, now=lambda: mt5.now, min_warmup=min_warmup)
 
 
 def test_unknown_symbol_lists_gold_symbols():
@@ -136,3 +137,48 @@ def test_disconnect_sets_error_and_next_step_recovers():
 
 def test_no_order_functions_in_package():
     assert not any("order_send" in p.read_text() for p in Path("autotrade15").rglob("*.py"))
+
+
+def test_short_history_is_not_accepted_as_warm():
+    mt5, _, _, runner = setup(min_warmup=100)
+    mt5.add(n=20)
+    runner.step()
+    assert not runner.warm and "history" in runner.status()["error"] and runner.engine.market.bars == []
+    mt5.add(n=200)
+    runner.step()
+    assert runner.warm and runner.status()["error"] is None
+
+
+def test_spread_is_measured_without_holding_the_lock():
+    mt5, feed, _, runner = setup()
+    mt5.add(n=2)
+    seen = []
+
+    def measure():
+        other = threading.Thread(target=lambda: seen.append(runner.lock.acquire(timeout=1) and (runner.lock.release() or True)))
+        other.start()
+        other.join()
+        return {8: 0.4}
+
+    feed.hourly_spread = measure
+    runner.step()
+    assert seen == [True] and runner.engine.costs.hourly_spread == {8: 0.4}
+
+
+def test_spread_failure_is_reported_and_trading_continues():
+    mt5, feed, store, runner = setup()
+    mt5.add(n=2)
+    feed.hourly_spread = lambda: 1 / 0
+    live(mt5, runner, 10)
+    assert len(store.trades()) == 1 and "ZeroDivisionError" in runner.status()["note"]
+
+
+def test_empty_spread_is_retried_rarely_and_warned():
+    mt5, feed, _, runner = setup()
+    mt5.add(n=2)
+    calls = []
+    feed.hourly_spread = lambda: calls.append(1) or {}
+    live(mt5, runner, 5)
+    assert len(calls) == 1 and "bar spreads" in runner.status()["note"]
+    live(mt5, runner, 10)
+    assert len(calls) == 2

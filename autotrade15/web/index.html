@@ -83,7 +83,7 @@ async function refresh() {
     const data = await (await fetch("/api/state?strategy=" + encodeURIComponent(selected))).json();
     selected = data.selected;
     const s = data.status;
-    $("#status").textContent = s.error || (s.connected ? "MT5 connected · last bar " + when(s.last_bar) + (s.clock_ok ? "" : " · waiting for live ticks") : "connecting…");
+    $("#status").textContent = (s.note ? s.note + " · " : "") + (s.error || (s.connected ? "MT5 connected · last bar " + when(s.last_bar) + (s.clock_ok ? "" : " · waiting for live ticks") : "connecting…"));
     $("#status").className = s.error ? "bad" : "";
     fill($("#strategies tbody"), data.strategies.map((r) => ({
       on: r.id === selected, click: () => { selected = r.id; refresh(); },

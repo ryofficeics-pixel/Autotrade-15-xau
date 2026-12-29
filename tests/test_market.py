@@ -39,6 +39,5 @@ def test_spread_uses_hourly_floor():
     assert Costs({0: 0.30}, 0.05, 0).spread(bar(0, 1, spread=0.1)) == 0.30
 
 
-def test_round_trip_cost_per_ounce_and_multiplier():
+def test_round_trip_cost_per_ounce():
     assert Costs({}, 0.05, 7, 100).round_trip_per_oz(bar(0, 1, spread=0.2)) == pytest.approx(0.37)
-    assert Costs({}, 0.05, 7, 100, 2).round_trip_per_oz(bar(0, 1, spread=0.2)) == pytest.approx(0.74)

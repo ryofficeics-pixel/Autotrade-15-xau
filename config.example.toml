@@ -3,7 +3,8 @@
 # Gold symbol exactly as your MT5 "Market Watch" shows it (for example XAUUSD, XAUUSD-VIP, XAUUSDc).
 symbol = "XAUUSD"
 
-# REQUIRED: commission per lot, round turn, in USD. Put 0 if your account charges none. Remove the "#".
+# REQUIRED: commission per lot, round turn, in USD. Put 0 if your account charges none.
+# Cent account: MT5 shows USC. Enter USD (7 USC = 0.07). Remove the "#".
 # commission_per_lot = 0
 
 # Ounces in 1.0 lot: 100 = standard account, 1 = cent (USC) account.

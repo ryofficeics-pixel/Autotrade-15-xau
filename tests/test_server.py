@@ -1,6 +1,9 @@
 import json
+import sqlite3
 import threading
 import urllib.request
+
+import pytest
 
 from autotrade15.server import serve, state
 from autotrade15.store import Position, Store
@@ -14,7 +17,7 @@ from conftest import epoch
 def make(n):
     store = Store(":memory:")
     for i in range(n):
-        store.save(Position(None, "pullback", 1, "2026-03-03", "CLOSED", 0.1, 2000, 1990, None, epoch(2026, 3, 3, 8), epoch(2026, 3, 3, 9) + i, 2010, "TARGET", 1.0, 1.0))
+        store.save(Position(None, "pullback", 1, f"day{i}", "CLOSED", 0.1, 2000, 1990, None, epoch(2026, 3, 3, 8), epoch(2026, 3, 3, 9) + i, 2010, "TARGET", 1.0, 1.0))
     store.log(1, "MIN_LOT", "pullback")
     engine = Engine(store, all_strategies(), Costs({}, 0.05, 0, 1), 400, 0.01)
     return store, Runner(None, engine, store)
@@ -48,3 +51,21 @@ def test_server_is_local_only_and_serves_page_and_state():
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_a_second_copy_cannot_take_the_port():
+    srv = serve(lambda sid: {}, 0)
+    try:
+        assert srv.allow_reuse_address is False
+        with pytest.raises(OSError):
+            serve(lambda sid: {}, srv.server_address[1])
+    finally:
+        srv.server_close()
+
+
+def test_database_refuses_a_second_trade_on_the_same_day():
+    store, _ = make(1)
+    duplicate = store.trades()[0]
+    duplicate.id = None
+    with pytest.raises(sqlite3.IntegrityError):
+        store.save(duplicate)

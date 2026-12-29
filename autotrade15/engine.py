@@ -70,12 +70,12 @@ class Engine:
             return self.store.log(bar.time, "PAST_LEVEL", s.id)
         if distance < MIN_STOP_COSTS * self.costs.round_trip_per_oz(bar):
             return self.store.log(bar.time, "COST_SKIP", s.id)
-        per_lot = self.costs.oz_per_lot * distance + self.costs.commission_per_lot * self.costs.multiplier
+        per_lot = self.costs.oz_per_lot * distance + self.costs.commission_per_lot
         lots = math.floor(self.equity(s.id) * self.risk / per_lot / LOT_STEP + 1e-9) * LOT_STEP
         if lots < LOT_STEP:
             return self.store.log(bar.time, "MIN_LOT", s.id)
         day = local(closed, s.tz).date().isoformat()
-        position = Position(None, s.id, side, day, "OPEN", round(lots, 2), entry, signal.stop, target, bar.time)
+        position = Position(None, s.id, side, day, "OPEN", round(lots, 2), entry, signal.stop, target, bar.time, cost_r=self.costs.round_trip_per_oz(bar) / distance)
         self.store.save(position)
         self._open[s.id] = position
 
@@ -102,7 +102,7 @@ class Engine:
     def _close(self, position: Position, bar: Bar, price: float, reason: str) -> None:
         lots, oz = position.lots, self.costs.oz_per_lot
         position.exit_price = price - position.side * self.costs.slip
-        position.pnl = position.side * (position.exit_price - position.entry) * lots * oz - self.costs.commission_per_lot * self.costs.multiplier * lots
+        position.pnl = position.side * (position.exit_price - position.entry) * lots * oz - self.costs.commission_per_lot * lots
         position.r = position.pnl / (lots * oz * abs(position.entry - position.stop))
         position.status, position.closed_at, position.exit_reason = "CLOSED", bar.time, reason
         self.store.save(position)
