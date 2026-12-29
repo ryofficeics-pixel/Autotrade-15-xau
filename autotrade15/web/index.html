@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AUTOTRADE 15</title>
+<style>
+  :root { --bg:#111014; --panel:#1a191f; --line:#2c2a33; --text:#ece9e2; --dim:#8f8b99; --gold:#d9b45b; --up:#63d6a5; --down:#f08a93; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,"Segoe UI",sans-serif; padding:16px; }
+  header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  h1 { font-size:18px; margin:0; letter-spacing:.04em; }
+  h2 { font-size:13px; margin:0 0 8px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; }
+  .badge { border:1px solid var(--gold); color:var(--gold); border-radius:99px; padding:1px 10px; font-size:12px; }
+  #status.bad { color:var(--down); }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th,td { text-align:right; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--dim); font-weight:500; }
+  th:first-child, td:first-child { text-align:left; }
+  #strategies tbody tr { cursor:pointer; }
+  #strategies tbody tr.on { background:#2a2620; }
+  .up { color:var(--up); } .down { color:var(--down); }
+  #chart { height:340px; }
+</style>
+</head>
+<body>
+<header><h1>AUTOTRADE 15 · XAUUSD</h1><span class="badge">PAPER</span><span id="status">connecting…</span></header>
+<section>
+  <h2>Strategies (click one)</h2>
+  <table id="strategies"><thead><tr><th>Strategy</th><th>Trades</th><th>Net R</th><th>Mean R</th><th>Profit factor</th><th>Max DD (R)</th><th>Equity $</th><th>Open</th><th>≥100 trades</th><th>Skipped: min lot</th></tr></thead><tbody></tbody></table>
+</section>
+<section><h2 id="chart-title">M5</h2><div id="chart"></div></section>
+<section>
+  <h2>Journal</h2>
+  <table id="journal"><thead><tr><th>Opened (local)</th><th>Side</th><th>Lots</th><th>Entry</th><th>Stop</th><th>Target</th><th>Exit</th><th>Reason</th><th>P/L $</th><th>R</th></tr></thead><tbody></tbody></table>
+</section>
+<section><h2>Events</h2><table id="events"><tbody></tbody></table></section>
+<script src="https://unpkg.com/lightweight-charts@5.0.8/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+let selected = "", series = null, markers = null, chart = null;
+const num = (v, d = 2) => v === null || v === undefined ? "–" : Number(v).toFixed(d);
+const tone = (v) => v > 0 ? "up" : v < 0 ? "down" : "";
+const when = (t) => t ? new Date(t * 1000).toLocaleString() : "–";
+
+function fill(body, rows) {
+  body.replaceChildren(...rows.map(({ cells, on, click }) => {
+    const tr = document.createElement("tr");
+    if (on) tr.className = "on";
+    if (click) tr.onclick = click;
+    for (const [text, cls] of cells) {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (cls) td.className = cls;
+      tr.append(td);
+    }
+    return tr;
+  }));
+}
+
+function draw(data) {
+  if (!window.LightweightCharts) { $("#chart").textContent = "Chart library could not be loaded (needs internet)."; return; }
+  const L = window.LightweightCharts;
+  if (!chart) {
+    chart = L.createChart($("#chart"), { autoSize: true, layout: { background: { color: "#1a191f" }, textColor: "#8f8b99" },
+      grid: { vertLines: { color: "#2c2a33" }, horzLines: { color: "#2c2a33" } }, timeScale: { timeVisible: true } });
+    series = chart.addSeries(L.CandlestickSeries, { upColor: "#63d6a5", downColor: "#f08a93", wickUpColor: "#63d6a5", wickDownColor: "#f08a93", borderVisible: false });
+    markers = L.createSeriesMarkers(series, []);
+  }
+  series.setData(data.bars);
+  const first = data.bars.length ? data.bars[0].time : Infinity, marks = [];
+  for (const t of data.trades) {
+    const at = (time) => time - time % 300;
+    if (t.opened_at >= first) marks.push({ time: at(t.opened_at), position: t.side > 0 ? "belowBar" : "aboveBar", shape: t.side > 0 ? "arrowUp" : "arrowDown", color: "#d9b45b" });
+    if (t.closed_at >= first) marks.push({ time: at(t.closed_at), position: "inBar", shape: "circle", color: t.pnl > 0 ? "#63d6a5" : "#f08a93" });
+  }
+  markers.setMarkers(marks.sort((a, b) => a.time - b.time));
+}
+
+async function refresh() {
+  try {
+    const data = await (await fetch("/api/state?strategy=" + encodeURIComponent(selected))).json();
+    selected = data.selected;
+    const s = data.status;
+    $("#status").textContent = s.error || (s.connected ? "MT5 connected · last bar " + when(s.last_bar) + (s.clock_ok ? "" : " · waiting for live ticks") : "connecting…");
+    $("#status").className = s.error ? "bad" : "";
+    fill($("#strategies tbody"), data.strategies.map((r) => ({
+      on: r.id === selected, click: () => { selected = r.id; refresh(); },
+      cells: [[r.id], [r.trades], [num(r.net_r), tone(r.net_r)], [num(r.mean_r, 3), tone(r.mean_r)], [num(r.profit_factor)], [num(r.max_dd_r)], [num(r.equity)],
+        [r.open ? (r.open.side > 0 ? "LONG " : "SHORT ") + num(r.open.entry) : "–"], [r.enough ? "yes" : "no"], [r.skipped_min_lot]],
+    })));
+    $("#chart-title").textContent = "M5 · trades of " + selected;
+    draw(data);
+    fill($("#journal tbody"), data.trades.slice().reverse().map((t) => ({ cells: [[when(t.opened_at)], [t.side > 0 ? "LONG" : "SHORT"], [num(t.lots)], [num(t.entry)], [num(t.stop)],
+      [num(t.target)], [num(t.exit_price)], [t.exit_reason || "open"], [t.status === "CLOSED" ? num(t.pnl) : "–", tone(t.pnl)], [num(t.r), tone(t.r)]] })));
+    fill($("#events tbody"), data.events.map((e) => ({ cells: [[when(e.ts)], [e.code], [e.detail]] })));
+  } catch (error) {
+    $("#status").textContent = "dashboard cannot reach the program: " + error.message;
+    $("#status").className = "bad";
+  }
+}
+
+(async function loop() { await refresh(); setTimeout(loop, 5000); })();
+</script>
+</body>
+</html>
