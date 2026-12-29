@@ -33,7 +33,8 @@ Earlier choices: 6 strategies in parallel (operator), price data from the operat
 - Skip a trade when stop distance < 5 × round-trip cost per ounce, or when the open is already past stop or target.
 
 ## Accounts and risk
-- One virtual account per strategy, 10,000 USD, risk 1% of equity per trade, 100 oz per lot, lot step and minimum 0.01.
+- One virtual account per strategy, 400 USD (operator's capital), risk 1% of equity per trade, lot step and minimum 0.01.
+- Ounces per lot is a setting `oz_per_lot`: 100 standard account, 1 cent account. A trade whose minimum lot risks more than 1% is skipped and counted (`MIN_LOT`); the dashboard shows the count.
 - One open position and at most one trade per day per strategy.
 - No daily-loss or drawdown halt (it would cut samples unevenly).
 
