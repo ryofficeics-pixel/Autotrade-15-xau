@@ -1,0 +1,22 @@
+[project]
+name = "autotrade15"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["tzdata", "MetaTrader5; sys_platform == 'win32'"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["autotrade15", "autotrade15.strategies"]
+
+[tool.setuptools.package-data]
+autotrade15 = ["web/*.html"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "tests"]
+testpaths = ["tests"]

@@ -1,0 +1,6 @@
+config.toml
+data/
+.venv/
+.superpowers/
+__pycache__/
+*.egg-info/
